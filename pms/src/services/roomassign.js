@@ -12,7 +12,9 @@ export async function roomClash(db, roomId, from, to, excludeReservationId = nul
   const { rows: [res] } = await db.query(
     `SELECT r.id, r.code, r.status, to_char(r.arrival,'YYYY-MM-DD') AS arrival, to_char(r.departure,'YYYY-MM-DD') AS departure, g.first_name || ' ' || g.last_name AS guest
        FROM reservations r JOIN guests g ON g.id=r.guest_id
-      WHERE r.room_id=$1 AND r.status IN ('reserved','in_house') AND r.id IS DISTINCT FROM $4 AND r.arrival < $3 AND r.departure > $2
+      WHERE r.room_id=$1 AND r.status IN ('reserved','in_house') AND r.id IS DISTINCT FROM $4 AND r.arrival < $3
+        -- a guest in house keeps the room until they check out, even on (or after) their departure day
+        AND (CASE WHEN r.status='in_house' THEN GREATEST(r.departure, (SELECT business_date FROM settings WHERE id=1) + 1) ELSE r.departure END) > $2
       ORDER BY r.arrival LIMIT 1`, [roomId, from, to, excludeReservationId]);
   if (res) return { kind: 'booking', ...res, text: res.status === 'in_house' ? `${res.guest} is staying there until ${res.departure}` : `held for ${res.guest} (${res.code}, ${res.arrival} to ${res.departure})` };
   const { rows: [blk] } = await db.query(

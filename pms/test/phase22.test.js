@@ -120,3 +120,16 @@ test('rooms and room types can be deleted only when they were never used', async
   const no = await admin.del(`/api/rooms/${used.id}`);
   assert.equal(no.status, 409); assert.match(no.data.error, /history/);
 });
+
+test('a guest due out today keeps the room until they check out', async () => {
+  // (the Amaya layout is loaded by now) penthouse 702 is free: someone arrives today for one night
+  const ste = await typeId(fd, 'PH'), r303 = await roomId(fd, '702');
+  const late = ok(await book(ste, DAY0, '2026-11-11', 'Lingerer'));
+  ok(await fd.post(`/api/reservations/${late.id}/check-in`, { room_id: r303 }));
+  // the night audit moves to the 11th: the guest is due out today but still in the room
+  await ctx.pool.query("UPDATE settings SET business_date='2026-11-11'");
+  const next = ok(await book(ste, '2026-11-11', '2026-11-12', 'Nextguest'));
+  const opts = ok(await fd.get(`/api/reservations/${next.id}/rooms`));
+  assert.equal(opts.rooms.find((x) => x.id === r303).free, false);
+  assert.match(opts.rooms.find((x) => x.id === r303).reason, /staying there/);
+});

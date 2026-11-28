@@ -1,2 +1,5 @@
 node_modules/
 .env
+
+# test pack working files (the PDF is copied to docs/test-pack)
+testpack/out/
