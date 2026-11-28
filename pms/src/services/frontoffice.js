@@ -2,6 +2,7 @@ import { HttpError, audit } from '../auth.js';
 import { postJournal, chargeLines, paymentLines, DEPARTMENTS, PAYMENT_METHODS } from '../ledger.js';
 import { enqueueAri, enqueueAriFromToday } from './ari.js';
 import { roomClash, releaseIfInvalid } from './roomassign.js';
+import { usdToUgx } from './cashcontrol.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const isDate = (d) => typeof d === 'string' && DATE_RE.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z'));
@@ -397,7 +398,9 @@ export async function postPayment(db, user, id, body, opts = {}) {
   const s = await getSettings(db);
   const method = String(body.method || '');
   if (!PAYMENT_METHODS.includes(method) && !(opts.internal === true && method === 'ota_commission')) throw new HttpError(400, 'Choose a payment method.');
-  const amount = money(body.amount, 'Amount');
+  // cash in US dollars: settled in shillings at today's rate
+  const fx = body.currency === 'USD' ? (method === 'cash' ? await usdToUgx(db, s.business_date, body.fx_amount) : (() => { throw new HttpError(400, 'Only cash can be taken in US dollars.'); })()) : null;
+  const amount = fx ? fx.amount : money(body.amount, 'Amount');
   let companyId = null;
   if (method === 'company_account') {
     const { rows: [co] } = body.company_id
@@ -417,12 +420,13 @@ export async function postPayment(db, user, id, body, opts = {}) {
   }
   if (r.status === 'checked_out' && amount > await balanceOf(db, r.id)) throw new HttpError(400, 'Payment is more than the outstanding balance.');
   const reference = text(body.reference, 'Reference', { max: 80 });
-  const details = paymentDetails(method, amount, body.details || {});
+  const details = fx ? {} : paymentDetails(method, amount, body.details || {});
   const payer = text(body.payer_name, 'Paid by', { max: 120 });
-  const entryId = await postJournal(db, { date: s.business_date, description: `${r.code}: payment (${method.replace('_', ' ')})`, refType: 'payment', refId: r.id, userId: user?.id ?? null, lines: paymentLines(method, amount) });
+  const lines = fx ? [{ account: '1001', debit: amount }, { account: '1100', credit: amount }] : paymentLines(method, amount);
+  const entryId = await postJournal(db, { date: s.business_date, description: `${r.code}: payment (${method.replace('_', ' ')}${fx ? `, USD ${fx.fx_amount} at ${fx.fx_rate}` : ''})`, refType: 'payment', refId: r.id, userId: user?.id ?? null, lines });
   const { rows: [p] } = await db.query(
-    `INSERT INTO payments (reservation_id, business_date, method, amount, reference, posted_by, journal_entry_id, company_id, payer_name, details) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-    [r.id, s.business_date, method, amount, reference, user?.id ?? null, entryId, companyId, payer, details]);
+    `INSERT INTO payments (reservation_id, business_date, method, amount, reference, posted_by, journal_entry_id, company_id, payer_name, details, currency, fx_amount, fx_rate) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+    [r.id, s.business_date, method, amount, reference, user?.id ?? null, entryId, companyId, payer, details, fx ? 'USD' : 'UGX', fx?.fx_amount ?? null, fx?.fx_rate ?? null]);
   await audit(db, user, 'folio.payment', 'reservation', r.id, { payment_id: p.id, method, amount });
   return p;
 }

@@ -161,6 +161,15 @@ export function apiRouter(pool) {
     res.json(st);
   });
   r.post('/demo/remove', requirePerm('users.manage'), inTx((_db, req) => demo.removeDemoData(pool, req.user, req.body || {})));
+  // testing the system with made-up entries before going live: mark everything as test data, so it can be removed later
+  r.post('/demo/mark-test', requirePerm('users.manage'), inTx(async (db, req) => {
+    const s = await fo.getSettings(db, { lock: true });
+    if (s.demo_data) throw new HttpError(409, 'This system is already marked as test data.');
+    if (String(req.body?.confirm || '').trim() !== s.property_name) throw new HttpError(400, `Type the property name exactly (${s.property_name}) to confirm.`);
+    await db.query('UPDATE settings SET demo_data=TRUE WHERE id=1');
+    await audit(db, req.user, 'demo.mark_test', 'settings', 1, {});
+    return { ok: true };
+  }));
   /* ---------- backups (administrator) ---------- */
   r.get('/backups', requirePerm('users.manage'), async (_req, res) => {
     const c = backup.backupConfig();

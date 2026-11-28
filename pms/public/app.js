@@ -108,7 +108,7 @@
     ['Distribution', [['rates', 'Rates & availability', 'reservations.view'], ['plans', 'Rate plans', 'distribution.manage'], ['channels', 'Channels (OTAs)', 'distribution.manage'], ['bookingengine', 'Booking engine', 'settings.manage']]],
     ['Food & beverage', [['pos', 'Point of sale', 'pos.use'], ['kitchen', 'Kitchen & bar screen', 'pos.kitchen'], ['menu', 'Menu & tables', 'pos.manage'], ['possales', 'F&B sales', 'reports.view']]],
     ['Stores & purchasing', [['stock', 'Stock', 'inventory.view'], ['requisitions', 'Requisitions', 'requisition.create'], ['purchasing', 'Purchasing', 'inventory.receive'], ['counts', 'Stock counts', 'stock.count'], ['stockitems', 'Items & recipes', 'inventory.manage'], ['invreports', 'Inventory reports', 'inventory.view']]],
-    ['Finance', [['reports', 'Reports', 'reports.view'], ['cards', 'OTA virtual cards', 'payments.post'], ['companies', 'Company accounts', 'finance.view'], ['payables', 'Suppliers & bills', 'finance.view'], ['money', 'Expenses & transfers', 'finance.view'], ['bankrec', 'Bank reconciliation', 'finance.view'], ['statements', 'Financial statements', 'finance.view'], ['accounts', 'Trial balance & journal', 'accounts.view'], ['chart', 'Chart of accounts', 'accounts.journal']]],
+    ['Finance', [['reports', 'Reports', 'reports.view'], ['cash', 'Daily cash', 'cash.view'], ['cards', 'OTA virtual cards', 'payments.post'], ['companies', 'Company accounts', 'finance.view'], ['payables', 'Suppliers & bills', 'finance.view'], ['money', 'Expenses & transfers', 'finance.view'], ['bankrec', 'Bank reconciliation', 'finance.view'], ['statements', 'Financial statements', 'finance.view'], ['accounts', 'Trial balance & journal', 'accounts.view'], ['chart', 'Chart of accounts', 'accounts.journal']]],
     ['People', [['myhr', 'My HR', 'staff.self'], ['employees', 'Employees', 'hr.view'], ['roster', 'Rosters', 'roster.manage'], ['attendance', 'Attendance', 'attendance.record'], ['leave', 'Leave', 'hr.view'], ['payroll', 'Payroll', 'hr.view']]],
     ['Operations', [['spa', 'Spa', 'amenities.sell'], ['club', 'Health club', 'amenities.sell'], ['amenities', 'Amenities & services', 'amenities.sell'], ['events', 'Events & banqueting', 'events.view'], ['maintenance', 'Maintenance', 'maintenance.report'], ['assets', 'Assets', 'assets.manage']]],
     ['Guests & marketing', [['guests', 'Guest profiles', 'reservations.view'], ['campaigns', 'Campaigns', 'marketing.manage'], ['guestemails', 'Automatic emails', 'marketing.manage'], ['whatsapp', 'WhatsApp set-up', 'messages.manage']]],
@@ -176,7 +176,7 @@
   async function render() {
     if (!ME) return;
     const { r, id } = route();
-    const need = VIEW_PERM[r] || { res: 'reservations.view', check: 'pos.use', count: 'stock.count', company: 'finance.view', supplier: 'finance.view', invoice: 'finance.view', rec: 'finance.view', employee: 'hr.view', payrun: 'hr.view', payslip: 'staff.self', event: 'events.view', eventedit: 'events.manage', beo: 'events.view', asset: 'assets.manage', reportrun: 'reports.view', guest: 'reservations.view', campaign: 'marketing.manage' }[r] || null;
+    const need = VIEW_PERM[r] || { bankslip: 'cash.view', res: 'reservations.view', check: 'pos.use', count: 'stock.count', company: 'finance.view', supplier: 'finance.view', invoice: 'finance.view', rec: 'finance.view', employee: 'hr.view', payrun: 'hr.view', payslip: 'staff.self', event: 'events.view', eventedit: 'events.manage', beo: 'events.view', asset: 'assets.manage', reportrun: 'reports.view', guest: 'reservations.view', campaign: 'marketing.manage' }[r] || null;
     const home = ME.role === 'housekeeping' && CAN['housekeeping.update'] ? 'housekeeping' : NAV.flatMap(([, items]) => items).find(([, , p]) => CAN[p])?.[0] || 'dashboard';
     const view = VIEWS[r] && (!need || CAN[need]) ? r : home;
     if (view !== r) history.replaceState(null, '', '#' + view);
@@ -272,7 +272,7 @@
         <h2 class="sec mt">Charges</h2>
         ${table(['Date', 'Description', 'Department', '#Amount', ''], f.charges.map((c) => `<tr class="${c.voided ? 'void' : ''}"><td class="nowrap">${fdate(c.business_date)}</td><td>${esc(c.description)}</td><td>${DEPT[c.department]}</td><td class="num">${num(c.amount)}</td><td class="right no-print">${voidBtn('charge', c)}</td></tr>`), 'No charges yet.')}
         <h2 class="sec mt">Payments</h2>
-        ${table(['Date', 'Method', 'Reference', '#Amount', ''], f.payments.map((p) => `<tr class="${p.voided ? 'void' : ''}"><td class="nowrap">${fdate(p.business_date)}</td><td>${METHOD[p.method]}</td><td>${esc(p.reference || '')}</td><td class="num">${num(p.amount)}</td><td class="right no-print">${voidBtn('payment', p)}</td></tr>`), 'No payments yet.')}
+        ${table(['Date', 'Method', 'Reference', '#Amount', ''], f.payments.map((p) => `<tr class="${p.voided ? 'void' : ''}"><td class="nowrap">${fdate(p.business_date)}</td><td>${METHOD[p.method]}${p.currency === 'USD' ? ` <span class="small muted">USD ${num(p.fx_amount)} @ ${num(p.fx_rate)}</span>` : ''}</td><td>${esc(p.reference || '')}</td><td class="num">${num(p.amount)}</td><td class="right no-print">${voidBtn('payment', p)}</td></tr>`), 'No payments yet.')}
         ${table(['Summary', '#UGX'], [`<tr><td>Total charges</td><td class="num">${num(t.charges)}</td></tr>`, `<tr><td>Total paid</td><td class="num">${num(t.payments)}</td></tr>`, `<tr class="total"><td>${t.balance < 0 ? 'Credit due to guest' : 'Balance due'}</td><td class="num">${num(Math.abs(t.balance))}</td></tr>`])}
         ${(() => { const vat = Math.round(t.charges * Number(SETTINGS.vat_rate) / (100 + Number(SETTINGS.vat_rate))); return `<p class="small">Of the total charges, VAT at ${num(SETTINGS.vat_rate)}% is UGX ${num(vat)} (net UGX ${num(t.charges - vat)}).</p>`; })()}
         ${f.moves.length ? `<div class="no-print"><h2 class="sec mt">Room moves</h2>${table(['Date', 'From', 'To', 'Reason', 'Rate', 'By'], f.moves.map((m) => `<tr><td>${fdate(m.d)}</td><td>${esc(m.from_room)}</td><td>${esc(m.to_room)}</td><td>${esc(m.reason)}</td><td>${m.new_rate !== m.old_rate ? `${num(m.old_rate)} → ${num(m.new_rate)}` : num(m.new_rate)}</td><td>${esc(m.moved_by_name || '')}</td></tr>`))}</div>` : ''}
@@ -360,7 +360,7 @@
       `,
       data: () => `${CAN['users.manage'] ? `<div class="card"><h2 class="sec">Sample data (for trying the system)</h2>${SETTINGS.demo_data
         ? `<p>This system contains <b>sample data</b>: made-up guests, bookings, sales and expenses for practice. Remove it before you start using the system for real.</p><p class="small muted" id="demo-progress"></p><div class="actions"><button class="btn btn-bad" data-action="demo-remove">Remove sample data and start fresh</button></div>`
-        : `<p>Fill a new, unused system with 45 days of realistic made-up activity (bookings, in-house guests, restaurant and bar sales, extras, expenses and closed days) so you can explore every screen with real-looking figures. It can be removed completely later.</p><p class="small muted" id="demo-progress"></p><div class="actions"><button class="btn" data-action="demo-add">Add sample data</button></div>`}</div>` : ''}
+        : `<p><b>Testing with your own made-up entries first?</b> Mark this period as test data. Everything entered until then can be removed in one step before you go live (set-up such as rooms, rates, menus and users is kept).</p><div class="actions mb"><button class="btn" data-action="demo-mark-test">Mark as a test period</button></div><p>Fill a new, unused system with 45 days of realistic made-up activity (bookings, in-house guests, restaurant and bar sales, extras, expenses and closed days) so you can explore every screen with real-looking figures. It can be removed completely later.</p><p class="small muted" id="demo-progress"></p><div class="actions"><button class="btn" data-action="demo-add">Add sample data</button></div>`}</div>` : ''}
       `,
     };
     const list = [['property', 'Property & letterhead'], ['rooms', `Room types & rooms (${rooms.filter((x) => x.active).length})`], ...(CAN['users.manage'] ? [['security', 'Security & backups'], ['data', 'Sample data']] : [])];
@@ -781,7 +781,12 @@
     } else if (t === 'vat') {
       const v = await GET(`/finance/vat?from=${from}&to=${to}`);
       body = `<h2 class="sec">VAT summary · ${fdate(v.from)} to ${fdate(v.to)}</h2>${table(['', '#UGX'], [['Output VAT on sales (rooms, F&amp;B, invoices)', v.output_vat], ['Input VAT on supplier bills and expenses', v.input_vat], ['<b>Net VAT for the period</b>', v.net_vat], ['Paid to URA in the period', v.paid_to_ura], ['VAT account balance at the end of the period (owed if positive)', v.vat_account_balance]].map(([l, n]) => `<tr><td>${l}</td><td class="num">${num(n)}</td></tr>`))}
-        <p class="note">Use this to prepare the URA VAT return. Input VAT on stock deliveries is not split out yet; record supplier VAT on expense bills.</p>`;
+        <p class="note">Use this to prepare the URA VAT return. <a class="btn btn-sm btn-ghost" href="/api/finance/vat-workings?from=${from}&to=${to}" download>Download VAT workings (CSV)</a> lists output VAT by day and input VAT by supplier bill with the supplier's TIN. Input VAT on stock deliveries is not split out yet; record supplier VAT on expense bills.</p>`;
+    } else if (t === 'cf') {
+      const c = await GET(`/finance/cash-flow?from=${from}&to=${to}`);
+      const sec = (title, rows, total) => `<tr><td colspan="2"><b>${title}</b></td></tr>${rows.map((x) => `<tr><td>&nbsp;&nbsp;${esc(x.label)}</td><td class="num">${num(x.amount)}</td></tr>`).join('')}<tr class="total"><td>Net cash from ${title.toLowerCase()}</td><td class="num">${num(total)}</td></tr>`;
+      body = `<h2 class="sec">Cash flow · ${fdate(c.from)} to ${fdate(c.to)} ${c.reconciles ? pill('Reconciles', 'ok') : pill('Does not reconcile', 'bad')}</h2><p class="small muted">Direct method: every movement of cash, bank, mobile money and card clearing, grouped by what it was for. Money moved between your own accounts (banking, top-ups) is left out.</p>
+        ${table(['', '#UGX'], [`<tr><td>Cash and bank at the start</td><td class="num">${num(c.opening)}</td></tr>`, sec('Operating activities', c.operating, c.net_operating), sec('Investing activities', c.investing, c.net_investing), sec('Financing activities', c.financing, c.net_financing), `<tr class="total"><td>Net change in cash</td><td class="num">${num(c.net_change)}</td></tr>`, `<tr class="total"><td>Cash and bank at the end</td><td class="num">${num(c.closing)}</td></tr>`])}`;
     } else {
       const list = await accts();
       const code = ui.q.glCode || '1030';
@@ -790,7 +795,7 @@
       body = `<h2 class="sec">${esc(g.account.code)} ${esc(g.account.name)} · ${fdate(g.from)} to ${fdate(g.to)}</h2>${table(['Date', 'Description', 'By', '#Debit', '#Credit', '#Balance'], [`<tr><td colspan="5">Opening balance</td><td class="num">${num(g.opening)}</td></tr>`, ...g.lines.map((l) => `<tr><td class="nowrap">${fdate(l.date)}</td><td>${esc(l.description)}</td><td class="small">${esc(l.full_name || '')}</td><td class="num">${l.debit ? num(l.debit) : ''}</td><td class="num">${l.credit ? num(l.credit) : ''}</td><td class="num">${num(l.balance)}</td></tr>`), `<tr class="total"><td colspan="5">Closing balance</td><td class="num">${num(g.closing)}</td></tr>`])}`;
     }
     return `<div class="page-head"><div><h1 class="page">Financial statements</h1><p class="sub">Built live from the books. Every figure traces back to its journal entries.</p></div>${head}</div>
-      ${tabs('st', [['pl', 'Profit & loss'], ['bs', 'Balance sheet'], ['vat', 'VAT'], ['gl', 'General ledger']], 'pl')}<div class="card">${body}</div>`;
+      ${tabs('st', [['pl', 'Profit & loss'], ['bs', 'Balance sheet'], ['cf', 'Cash flow'], ['vat', 'VAT'], ['gl', 'General ledger']], 'pl')}<div class="card">${body}</div>`;
   };
 
   VIEWS.bankrec = async () => {
@@ -1727,6 +1732,9 @@
       if (!confirm('Add 45 days of sample bookings, sales and expenses so you can explore the system? Only possible on a new system. You can remove it all later.')) return;
       await POST('/demo', { days: 45 }); toast('Creating sample data. This takes about a minute.'); pollDemo();
     },
+    'demo-mark-test': () => modal('Mark as a test period', `<form class="form" data-form="ops-modal"><p>Everything already entered, and everything you enter from now on, counts as <b>test data</b>. When testing is over, Settings → Sample data → <b>Remove</b> deletes it all and starts fresh on today's date. Rooms, rates, menus, users and settings are kept.</p>
+      <label>Type the property name to confirm: <b>${esc(SETTINGS.property_name)}</b><input name="confirm" required autocomplete="off"></label><div class="actions">${cancelBtn}<button class="btn btn-gold">Mark as test period</button></div></form>`,
+    async (v) => { await POST('/demo/mark-test', { confirm: v.confirm }); await refreshSettings(); return 'Marked as a test period. Remove the test data from Settings → Sample data when you are done.'; }),
     'demo-remove': () => modal('Remove sample data and start fresh', `<form class="form" data-form="ops-modal"><p class="note err">This deletes <b>all</b> bookings, guests, bills, payments, restaurant sales, stock movements, accounts entries, events and expenses. Rooms, rates, menus, users and settings are kept. It cannot be undone.</p>
       <label>Type the property name to confirm: <b>${esc(SETTINGS.property_name)}</b><input name="confirm" required autocomplete="off"></label><div class="actions">${cancelBtn}<button class="btn btn-bad">Delete everything and start fresh</button></div></form>`,
     async (v) => { const r = await POST('/demo/remove', { confirm: v.confirm }); await refreshSettings(); return `Sample data removed. The system starts fresh on ${fdate(r.business_date)}.`; }),
@@ -2830,14 +2838,21 @@
     await bookingOptions();
     const cos = (await GET('/finance/companies').catch(() => [])).filter((c) => c.active);
     const pre = cos.find((c) => c.name === company);
+    const rateNow = (await GET('/finance/rates').catch(() => null))?.today;
+    PAY_RATE = rateNow && rateNow.date === SETTINGS.business_date ? rateNow.rate : null;
     modal('Take payment', `<form class="form" data-form="pay-full">
       <div class="three"><label>Amount (UGX) *<input name="amount" type="number" min="1" step="1" value="${Math.max(0, bal)}" required></label><label>Method *<select name="method" data-paymethod="">${opts(Object.entries(METHOD), 'cash')}</select></label><label data-reflabel="">${REF_LABEL.cash}<input name="reference" maxlength="80"></label></div>
+      <div class="two"><label>Currency<select name="currency" data-change="pay-ccy"><option value="UGX">Uganda shillings</option><option value="USD">US dollars (cash)</option></select></label><label data-usdbox hidden>US dollars received<input name="fx_amount" type="number" min="0.01" step="0.01" data-change="pay-fx"></label></div>
+      <p class="small muted" data-usdnote hidden>${rateNow ? `Today's rate: <b>1 USD = ${num(rateNow.rate)} UGX</b>. The bill is settled in shillings at this rate.` : '<span class="err">No US dollar rate set for today. Set it under Finance → Daily cash → Exchange rate.</span>'}</p>
       <div data-paydet="">${payDetails('cash')}</div>
       <div class="two"><label>Paid by (if not the guest)<input name="payer_name" maxlength="120" placeholder="e.g. the company, a relative"></label><label data-company-row hidden>Company account<select name="company_id">${opts([['', '–'], ...cos.map((c) => [c.id, c.name])], pre?.id || '')}</select></label></div>
       <p class="small muted">Balance on the bill: <b>${ugx(bal)}</b>. Card payments keep only the last 4 digits. “Company account” moves the amount to the company to invoice later.</p>
       <div class="actions">${cancelBtn}<button class="btn btn-gold">Record payment</button></div></form>`,
       async (v) => {
-        const p = await POST(`/reservations/${id}/payments`, { amount: Number(v.amount), method: v.method, reference: v.reference, payer_name: v.payer_name, company_id: v.company_id ? Number(v.company_id) : undefined, details: detailsFrom(v) });
+        const usd = v.currency === 'USD';
+        const p = await POST(`/reservations/${id}/payments`, usd ? { method: 'cash', currency: 'USD', fx_amount: Number(v.fx_amount), reference: v.reference, payer_name: v.payer_name }
+          : { amount: Number(v.amount), method: v.method, reference: v.reference, payer_name: v.payer_name, company_id: v.company_id ? Number(v.company_id) : undefined, details: detailsFrom(v) });
+        if (usd) return `USD ${num(v.fx_amount)} = ${ugx(p.amount)} recorded.`;
         setTimeout(() => showReceipt(id, p.id), 300);
         return `${ugx(v.amount)} recorded.`;
       });
@@ -3891,6 +3906,126 @@
 
   OPS_A['room-del'] = async (d) => { if (!confirm(`Delete room ${d.name}? This cannot be undone.`)) return; await DEL(`/rooms/${d.id}`); toast(`Room ${esc(d.name)} deleted.`); render(); };
   OPS_A['room-type-del'] = async (d) => { if (!confirm(`Delete the room type "${d.name}"? This cannot be undone.`)) return; await DEL(`/room-types/${d.id}`); toast(`${esc(d.name)} deleted.`); render(); };
+  /* ================= Phase 24: daily cash control ================= */
+  let PAY_RATE = null;
+  OPS_A['pay-ccy'] = (_d, e) => {
+    const f = e.target.closest('form'), usd = e.target.value === 'USD';
+    f.querySelector('[data-usdbox]').hidden = !usd; f.querySelector('[data-usdnote]').hidden = !usd;
+    f.amount.readOnly = usd; f.amount.required = !usd; if (usd) { f.method.value = 'cash'; f.method.dispatchEvent(new Event('change', { bubbles: true })); }
+    f.fx_amount.required = usd; f.method.disabled = usd;
+  };
+  OPS_A['pay-fx'] = (_d, e) => { const f = e.target.closest('form'); if (PAY_RATE) f.amount.value = Math.round(Number(e.target.value || 0) * PAY_RATE); };
+  const CU_ST = { submitted: ['Waiting to be checked', 'warn'], verified: ['Checked', 'ok'] };
+  const usd = (v) => `USD ${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  VIEWS.cash = async () => {
+    const sup = CAN['finance.view'] || CAN['audit.run'];
+    const list = [...(sup || CAN['reports.view'] ? [['report', 'Daily report']] : []), ['cashup', 'Cash-ups'], ...(sup ? [['banking', 'Banking']] : []), ...(CAN['finance.view'] ? [['petty', 'Petty cash']] : []), ['rates', 'Exchange rate']];
+    const t = list.some(([k]) => k === cur('cash', list[0][0])) ? cur('cash', list[0][0]) : list[0][0];
+    const date = ui.q.cashDate || SETTINGS.business_date;
+    const dateForm = `<form class="row no-print" data-form="cash-date"><input class="search" type="date" name="date" value="${date}" max="${SETTINGS.business_date}" aria-label="Date"><button class="btn btn-ghost">Show</button><button type="button" class="btn btn-ghost" data-action="print">Print</button></form>`;
+    const head = (sub, extra = '') => `<div class="page-head"><div><h1 class="page">Daily cash</h1><p class="sub">${sub}</p></div>${extra}</div>${tabs('cash', list, list[0][0])}`;
+    if (t === 'report') {
+      const d = await GET(`/finance/daily?date=${date}`);
+      const R = d.rooms;
+      const tk = d.takings.map((x) => `<tr><td>${esc(x.source)}</td><td>${esc(METHOD[x.method] || PMETHOD[x.method] || x.method)}${x.currency === 'USD' ? ` <span class="small muted">(${usd(x.usd)})</span>` : ''}</td><td class="num">${num(x.ugx)}</td></tr>`);
+      const acct = (a) => `<tr><td>${esc(a.name)}</td><td class="num">${num(a.opening)}</td><td class="num">${num(a.in)}</td><td class="num">${num(a.out)}</td><td class="num"><b>${num(a.closing)}</b></td></tr>`;
+      return head(`Daily cash & revenue report for ${fdateLong(d.date)}${d.audited ? '' : ' · <b>night audit not yet run</b>: room figures are projected'}${d.rate ? ` · 1 USD = ${num(d.rate.rate)} UGX` : ''}`, dateForm) + `
+        ${letterhead('Daily cash & revenue report', [['Business date', fdateLong(d.date)]])}
+        <div class="grid g4 mb">${[['Occupancy', `${d.rooms.occupancy}%`, `${R.sold} of ${R.sellable} rooms`], ['ADR', num(R.adr), 'UGX, before VAT'], ['RevPAR', num(R.revpar), 'UGX, before VAT'], ['Revenue', num(d.revenue_gross), `UGX incl. VAT ${num(d.vat)}`]].map(([l, v, sm]) => `<div class="card kpi"><span>${l}</span><b>${v}</b><small>${sm}</small></div>`).join('')}</div>
+        <div class="grid g2"><div class="card"><h2 class="sec">Revenue by department</h2>${table(['Account', '#Net (UGX)'], d.revenue.map((r) => `<tr><td>${esc(r.code)} ${esc(r.name)}</td><td class="num">${num(r.net)}</td></tr>`).concat([`<tr class="total"><td>Total before VAT</td><td class="num">${num(d.revenue_net)}</td></tr>`, `<tr><td>VAT</td><td class="num">${num(d.vat)}</td></tr>`, `<tr class="total"><td>Total with VAT</td><td class="num">${num(d.revenue_gross)}</td></tr>`]), 'No revenue posted.')}
+          <p class="small muted">Arrivals ${R.arrivals} · departures ${R.departures} · no-shows ${R.no_shows} · out of order ${R.out_of_order}</p></div>
+          <div class="card"><h2 class="sec">Money taken</h2>${table(['Where', 'How', '#UGX'], tk.concat([`<tr class="total"><td colspan="2">Total taken</td><td class="num">${num(d.takings_total)}</td></tr>`]), 'Nothing taken.')}${d.city_ledger_charges ? `<p class="small muted">Charged to company accounts (to invoice): ${ugx(d.city_ledger_charges)}</p>` : ''}</div></div>
+        <div class="card mt"><h2 class="sec">Cash and bank</h2>${table(['Account', '#Opening', '#In', '#Out', '#Closing'], d.cash.map(acct))}</div>
+        <div class="grid g2 mt"><div class="card"><h2 class="sec">Cashiers</h2>${table(['Cashier', '#Expected cash', '#Counted', '#Difference', 'Status'], d.cashups.map((c) => `<tr><td>${esc(c.full_name)}</td><td class="num">${num(c.expected_ugx)}${c.expected_usd ? `<br><span class="small muted">${usd(c.expected_usd)}</span>` : ''}</td><td class="num">${num(c.counted_ugx)}${c.counted_usd ? `<br><span class="small muted">${usd(c.counted_usd)}</span>` : ''}</td><td class="num ${c.variance_ugx ? 'err' : ''}">${num(c.variance_ugx)}</td><td>${pill(...CU_ST[c.status])}</td></tr>`).concat(d.not_cashed_up.map((u) => `<tr><td>${esc(u.full_name)}</td><td colspan="3" class="err">Took money but has not cashed up</td><td>${pill('Missing', 'bad')}</td></tr>`)), 'No cash-ups.')}
+          ${d.pos_shifts.length ? `<h2 class="sec mt">Restaurant, bar &amp; spa tills</h2>${table(['Cashier', 'Outlet', '#Expected', '#Counted', '#Difference'], d.pos_shifts.map((x) => `<tr><td>${esc(x.full_name)}</td><td>${esc(x.outlet)}</td><td class="num">${x.expected_cash == null ? 'open' : num(x.expected_cash)}</td><td class="num">${x.counted_cash == null ? '' : num(x.counted_cash)}</td><td class="num ${x.variance ? 'err' : ''}">${x.variance == null ? '' : num(x.variance)}</td></tr>`))}` : ''}</div>
+          <div class="card"><h2 class="sec">Guest and company ledgers</h2>${table(['', '#Opening', '#Charged', '#Paid', '#Closing'], [['Guests in house (guest ledger)', d.ledger.guest], ['Companies (city ledger)', d.ledger.city]].map(([l, a]) => `<tr><td>${l}</td><td class="num">${num(a.opening)}</td><td class="num">${num(a.in)}</td><td class="num">${num(a.out)}</td><td class="num"><b>${num(a.closing)}</b></td></tr>`))}
+            <p class="small muted">Deposits held for future stays: ${ugx(d.ledger.deposits.closing)}</p>
+            <h2 class="sec mt">Banked today</h2>${table(['Slip', 'Into', '#UGX', 'Dollars'], d.bankings.map((b) => `<tr><td><a href="#bankslip/${b.id}">${esc(b.slip_no)}</a></td><td>${esc(b.account_name)}</td><td class="num">${num(b.ugx_amount)}</td><td>${b.usd_amount ? `${usd(b.usd_amount)} @ ${num(b.usd_rate)}` : ''}</td></tr>`), 'Nothing banked.')}</div></div>`;
+    }
+    if (t === 'cashup') {
+      const c = await GET(`/finance/cashups?date=${date}`);
+      const m = c.mine, e = m.expected, done = m.cashup;
+      const mineCard = e.cash_ugx || e.cash_usd || e.card || e.mobile_money || e.bank_transfer || done ? `<div class="card"><h2 class="sec">My cash-up · ${fdate(c.date)}</h2>
+        ${table(['', '#Expected'], [['Cash (UGX)', num(e.cash_ugx)], ['Cash (US dollars)', e.cash_usd ? usd(e.cash_usd) : '0'], ['Card', num(e.card)], ['Mobile money', num(e.mobile_money)], ['Bank transfer', num(e.bank_transfer)]].map(([l, v]) => `<tr><td>${l}</td><td class="num">${v}</td></tr>`))}
+        ${done ? `<p class="note ${done.variance_ugx ? 'err' : ''}">Counted ${ugx(done.counted_ugx)}${done.counted_usd ? ` and ${usd(done.counted_usd)}` : ''}: ${done.variance_ugx ? `${done.variance_ugx > 0 ? 'over' : 'short'} by ${ugx(Math.abs(done.variance_ugx))}` : 'exact'}. ${pill(...CU_ST[done.status])}</p>` : ''}
+        ${done?.status === 'verified' ? '' : `<form class="form" data-form="cashup-submit"><input type="hidden" name="date" value="${c.date}"><p class="small">Count the shillings by note and coin:</p>
+          <div class="denoms">${m.notes.map((v) => `<label>${num(v)} ×<input type="number" min="0" name="d_${v}" value="${done?.denominations?.[v] || ''}" data-change="cu-sum"></label>`).join('')}</div>
+          <p>Total counted: <b data-cu-total>${num(done?.counted_ugx || 0)}</b></p>
+          <div class="two"><label>US dollars counted<input type="number" min="0" step="0.01" name="counted_usd" value="${done?.counted_usd || ''}"></label><label>Notes<input name="notes" maxlength="500" value="${esc(done?.notes || '')}"></label></div>
+          <div class="actions"><button class="btn btn-gold">${done ? 'Recount and submit again' : 'Submit cash-up'}</button></div></form>`}</div>` : `<div class="card"><p class="muted">You have not taken any money on ${fdate(c.date)}.</p></div>`;
+      const all = c.supervisor || CAN['finance.view'] ? `<div class="card mt"><h2 class="sec">All cashiers · ${fdate(c.date)}</h2>${table(['Cashier', '#Expected cash', '#Counted', '#Difference', 'Card / MoMo / bank', 'Status', ''], c.cashups.map((x) => `<tr><td>${esc(x.full_name)}${x.notes ? `<br><span class="small muted">${esc(x.notes)}</span>` : ''}</td><td class="num">${num(x.expected_ugx)}${x.expected_usd ? `<br><span class="small muted">${usd(x.expected_usd)}</span>` : ''}</td><td class="num">${num(x.counted_ugx)}${x.counted_usd ? `<br><span class="small muted">${usd(x.counted_usd)}</span>` : ''}</td><td class="num ${x.variance_ugx ? 'err' : ''}">${num(x.variance_ugx)}</td><td class="small">${num(x.card_total)} / ${num(x.momo_total)} / ${num(x.bank_total)}</td><td>${pill(...CU_ST[x.status])}${x.verified_by_name ? `<br><span class="small muted">${esc(x.verified_by_name)}${x.verify_note ? ': ' + esc(x.verify_note) : ''}</span>` : ''}</td>
+          <td class="right">${c.supervisor && x.user_id !== ME.id ? (x.status === 'submitted' ? `<button class="btn btn-sm btn-gold" data-action="cu-verify" data-id="${x.id}" data-var="${x.variance_ugx}">Check</button>` : `<button class="btn btn-sm btn-ghost" data-action="cu-reopen" data-id="${x.id}">Reopen</button>`) : ''}</td></tr>`).concat(c.not_cashed_up.map((u) => `<tr><td>${esc(u.full_name)}</td><td colspan="5" class="err">Took money but has not cashed up yet</td><td></td></tr>`)), 'No cash-ups yet.')}</div>` : '';
+      return head('Each cashier counts their drawer at the end of the shift. Differences go to "Cash over & short"; a supervisor checks each cash-up.', dateForm) + mineCard + all;
+    }
+    if (t === 'banking') {
+      const b = await GET('/finance/bankings');
+      const P = b.position;
+      return head('Cash taken to the bank, with the deposit slip. Dollars are credited at the bank\'s rate; the difference is an exchange gain or loss.', CAN['finance.manage'] || CAN['audit.run'] ? `<button class="btn btn-gold" data-action="bank-new">+ Record banking</button>` : '') + `
+        <div class="grid g3 mb"><div class="card kpi"><span>Shillings to bank</span><b>${num(P.cash_ugx)}</b><small>cash on hand in the books</small></div><div class="card kpi"><span>Dollars in the safe</span><b>${usd(P.usd.usd)}</b><small>${P.usd.usd ? `worth ${ugx(P.usd.book_value)} (avg ${num(P.usd.average_rate)})` : ''}</small></div><div class="card kpi"><span>Petty cash</span><b>${num(P.petty)}</b><small>UGX</small></div></div>
+        <div class="card">${table(['Date', 'Slip', 'Into', '#Shillings', 'Dollars', '#Exchange +/−', 'Deposited by', ''], b.list.map((x) => `<tr><td>${fdate(x.d)}</td><td><b>${esc(x.slip_no)}</b></td><td>${esc(x.account_name)}</td><td class="num">${num(x.ugx_amount)}</td><td>${x.usd_amount ? `${usd(x.usd_amount)} @ ${num(x.usd_rate)}` : ''}</td><td class="num ${x.fx_difference < 0 ? 'err' : ''}">${x.fx_difference ? num(x.fx_difference) : ''}</td><td>${esc(x.deposited_by || '')}</td><td class="right"><a class="btn btn-sm btn-ghost" href="#bankslip/${x.id}">Slip</a></td></tr>`), 'Nothing banked yet.')}</div>`;
+    }
+    if (t === 'petty') {
+      const p = await GET('/finance/petty');
+      return head('A fixed float. Each payment gets a voucher; when it runs low it is topped back up by exactly what was spent.', CAN['finance.manage'] ? `<div class="row"><button class="btn btn-ghost" data-action="petty-float" data-f="${p.float}">Set float</button><button class="btn btn-ghost" data-action="petty-topup" ${p.top_up_needed ? '' : 'disabled'}>Top up ${p.top_up_needed ? ugx(p.top_up_needed) : ''}</button><button class="btn btn-gold" data-action="petty-voucher">+ Voucher</button></div>` : '') + `
+        <div class="grid g4 mb">${[['Float', p.float], ['In the box (books)', p.balance], ['Spent since top-up', p.spent_since_top_up], ['Top-up needed', p.top_up_needed]].map(([l, v]) => `<div class="card kpi"><span>${l}</span><b>${num(v)}</b><small>UGX</small></div>`).join('')}</div>
+        <div class="card">${p.last_top_up ? `<p class="small muted">Last topped up ${fdate(p.last_top_up.d)} with ${ugx(p.last_top_up.amount)}.</p>` : ''}${table(['Voucher', 'Date', 'Paid to', 'For', 'Account', '#Amount', ''], p.vouchers.map((v) => `<tr><td><b>${esc(v.voucher_no || '')}</b></td><td>${fdate(v.d)}</td><td>${esc(v.payee)}</td><td>${esc(v.description)}</td><td>${esc(v.account_name)}</td><td class="num">${num(v.amount)}</td><td class="right"><button class="btn btn-sm btn-ghost" data-action="petty-print" data-v='${esc(JSON.stringify(v))}'>Print</button></td></tr>`), 'No vouchers since the last top-up.')}</div>`;
+    }
+    const r = await GET('/finance/rates');
+    return head('The US dollar rate for guests paying cash in dollars. Set it each morning; until then dollar payments are refused.') + `
+      <div class="card"><form class="form row" data-form="rate-set"><label>1 US dollar = <input class="search" type="number" min="100" step="0.01" name="rate" value="${r.today && r.today.date === SETTINGS.business_date ? r.today.rate : ''}" required> UGX for ${fdate(SETTINGS.business_date)}</label><button class="btn btn-gold">Save rate</button></form>
+        ${r.today && r.today.date !== SETTINGS.business_date ? `<p class="small err">Today's rate is not set yet (last: ${num(r.today.rate)} on ${fdate(r.today.date)}).</p>` : ''}</div>
+      <div class="card mt">${table(['Date', 'Rate (UGX per USD)', 'Set by'], r.history.map((x) => `<tr><td>${fdate(x.date)}</td><td class="num">${num(x.rate)}</td><td>${esc(x.set_by || '')}</td></tr>`), 'No rates yet.')}</div>`;
+  };
+  VIEWS.bankslip = async (id) => {
+    const b = await GET(`/finance/bankings/${id}`);
+    return `<div class="page-head no-print"><div><p class="sub"><a href="#cash">← Daily cash</a></p><h1 class="page">Banking slip ${esc(b.slip_no)}</h1></div><button class="btn btn-ghost" data-action="print">Print</button></div>
+      ${letterhead('Cash banking', [['Slip', b.slip_no], ['Date', fdateLong(b.d)]])}
+      <div class="card invoice">${table(['', '#Amount'], [`<tr><td>Uganda shillings</td><td class="num">${num(b.ugx_amount)}</td></tr>`, ...(b.usd_amount ? [`<tr><td>US dollars ${usd(b.usd_amount)} at the bank's rate of ${num(b.usd_rate)}</td><td class="num">${num(Math.round(b.usd_amount * b.usd_rate))}</td></tr>`, `<tr><td class="small muted">Exchange ${b.fx_difference >= 0 ? 'gain' : 'loss'} against the rates taken from guests</td><td class="num small muted">${num(b.fx_difference)}</td></tr>`] : []), `<tr class="total"><td>Credited to ${esc(b.account_name)}</td><td class="num">${num(b.ugx_amount + Math.round(b.usd_amount * (b.usd_rate || 0)))}</td></tr>`])}
+        <dl class="kv mt"><dt>Deposited by</dt><dd>${esc(b.deposited_by || '')}</dd><dt>Recorded by</dt><dd>${esc(b.created_by_name || '')}</dd>${b.notes ? `<dt>Notes</dt><dd>${esc(b.notes)}</dd>` : ''}</dl>
+        <div class="bank-sign"><span>Deposited by: ____________________</span><span>Checked by: ____________________</span></div></div>`;
+  };
+  OPS_FORMS['cash-date'] = (v) => { ui.q.cashDate = v.date; render(); };
+  OPS_A['cu-sum'] = (_d, e) => { const f = e.target.closest('form'); let t = 0; for (const el of f.querySelectorAll('[name^=d_]')) t += Number(el.name.slice(2)) * Number(el.value || 0); f.querySelector('[data-cu-total]').textContent = num(t); };
+  OPS_FORMS['cashup-submit'] = async (v) => {
+    const denominations = Object.fromEntries(Object.entries(v).filter(([k, x]) => k.startsWith('d_') && Number(x)).map(([k, x]) => [k.slice(2), Number(x)]));
+    if (!Object.keys(denominations).length && !Number(v.counted_usd) && !confirm('No cash counted. Submit a cash-up of zero?')) return;
+    const r = await POST('/finance/cashups', { date: v.date, denominations: Object.keys(denominations).length ? denominations : undefined, counted_ugx: Object.keys(denominations).length ? undefined : 0, counted_usd: Number(v.counted_usd || 0), notes: v.notes });
+    toast(r.variance_ugx ? `Cash-up submitted: ${r.variance_ugx > 0 ? 'over' : 'short'} by ${ugx(Math.abs(r.variance_ugx))}.` : 'Cash-up submitted: exact.', !!r.variance_ugx); render();
+  };
+  OPS_A['cu-verify'] = (d) => modal('Check cash-up', `<form class="form" data-form="ops-modal"><p>${Number(d.var) ? `Difference of <b>${ugx(Number(d.var))}</b>. Explain it before accepting.` : 'The count matches.'}</p><label>Note<input name="note" maxlength="300" ${Number(d.var) ? 'required' : ''}></label><div class="actions">${cancelBtn}<button class="btn btn-gold">Mark as checked</button></div></form>`,
+    async (v) => { await POST(`/finance/cashups/${d.id}/verify`, { note: v.note }); return 'Cash-up checked.'; });
+  OPS_A['cu-reopen'] = async (d) => { const note = prompt('Why reopen this cash-up?'); if (note === null) return; await POST(`/finance/cashups/${d.id}/verify`, { reopen: true, note }); toast('Reopened.'); render(); };
+  OPS_A['bank-new'] = async () => {
+    const [b, all] = await Promise.all([GET('/finance/bankings'), accts(true)]);
+    const P = b.position;
+    modal('Record banking', `<form class="form" data-form="ops-modal"><p class="small muted">In the books: ${ugx(P.cash_ugx)} cash${P.usd.usd ? ` and ${usd(P.usd.usd)}` : ''}.</p>
+      <div class="three"><label>Deposit slip number *<input name="slip_no" required maxlength="40"></label><label>Into<select name="to_account">${cashOpts(all.filter((a) => !['1000', '1001', '1005'].includes(a.code)), '1030')}</select></label><label>Date<input type="date" name="date" value="${SETTINGS.business_date}" max="${SETTINGS.business_date}"></label></div>
+      <div class="three"><label>Shillings banked<input type="number" min="0" step="1" name="ugx_amount" value="${P.cash_ugx > 0 ? P.cash_ugx : ''}"></label><label>Dollars banked<input type="number" min="0" step="0.01" name="usd_amount" value="${P.usd.usd || ''}"></label><label>Bank's rate for the dollars<input type="number" min="0" step="0.01" name="usd_rate"></label></div>
+      <div class="two"><label>Deposited by<input name="deposited_by" maxlength="80" value="${esc(ME.full_name)}"></label><label>Notes<input name="notes" maxlength="300"></label></div>
+      <div class="actions">${cancelBtn}<button class="btn btn-gold">Record banking</button></div></form>`,
+    async (v) => { const x = await POST('/finance/bankings', { ...v, ugx_amount: Number(v.ugx_amount || 0), usd_amount: Number(v.usd_amount || 0), usd_rate: Number(v.usd_rate || 0) }); location.hash = `#bankslip/${x.id}`; return 'Banking recorded.'; });
+  };
+  OPS_A['petty-float'] = (d) => modal('Petty cash float', `<form class="form" data-form="ops-modal"><label>Float (UGX)<input type="number" min="0" step="1000" name="float" value="${d.f}" required></label><p class="small muted">The amount kept in the petty cash box when it is full.</p><div class="actions">${cancelBtn}<button class="btn btn-gold">Save</button></div></form>`,
+    async (v) => { await PUT('/finance/petty/float', { float: Number(v.float) }); return 'Float saved.'; });
+  OPS_A['petty-topup'] = async () => {
+    const all = await accts(true);
+    modal('Top up petty cash', `<form class="form" data-form="ops-modal"><label>From<select name="from_account">${cashOpts(all.filter((a) => a.code !== '1005' && a.code !== '1001'), '1030')}</select></label><div class="actions">${cancelBtn}<button class="btn btn-gold">Top up to the float</button></div></form>`,
+      async (v) => { const t = await POST('/finance/petty/top-up', v); return `Topped up with ${ugx(t.amount)}.`; });
+  };
+  OPS_A['petty-voucher'] = async () => {
+    const all = await accts();
+    const exp = all.filter((a) => a.type === 'expense' && a.active !== false);
+    modal('Petty cash voucher', `<form class="form" data-form="ops-modal"><div class="two"><label>Paid to *<input name="payee" required maxlength="120"></label><label>Amount (UGX) *<input type="number" min="1" name="amount" required></label></div>
+      <label>What for *<input name="description" required maxlength="200" placeholder="e.g. Bread for breakfast, taxi for laundry pickup"></label>
+      <div class="three"><label>Expense account<select name="account_code">${opts(exp.map((a) => [a.code, `${a.code} ${a.name}`]), '6900')}</select></label><label>VAT on the receipt<input type="number" min="0" name="vat" value="0"></label><label>Receipt number<input name="reference" maxlength="80"></label></div>
+      <div class="actions">${cancelBtn}<button class="btn btn-gold">Pay from petty cash</button></div></form>`,
+    async (v) => { const e = await POST('/finance/expenses', { ...v, paid_from: '1005', amount: Number(v.amount), vat: Number(v.vat || 0) }); return `Voucher ${esc(e.voucher_no)} recorded.`; });
+  };
+  OPS_A['petty-print'] = (d) => { const v = JSON.parse(d.v); modal(`Petty cash voucher ${v.voucher_no}`, `<div class="receipt" id="receipt"><h3>${esc(SETTINGS.legal_name || SETTINGS.property_name)}</h3><p class="center"><b>PETTY CASH VOUCHER ${esc(v.voucher_no)}</b></p>
+    <div class="row2"><span>Date</span><span>${fdate(v.d)}</span></div><div class="row2"><span>Paid to</span><span>${esc(v.payee)}</span></div><div class="row2"><span>For</span><span>${esc(v.description)}</span></div><div class="row2"><span>Account</span><span>${esc(v.account_name)}</span></div><hr><div class="row2"><span>AMOUNT (UGX)</span><span>${num(v.amount)}</span></div><hr>
+    <p>Received by: ______________</p><p>Approved by: ______________</p></div><div class="actions mt">${cancelBtn.replace('Cancel', 'Close')}<button type="button" class="btn btn-gold" data-action="print-receipt">Print</button></div>`); };
+  OPS_FORMS['rate-set'] = async (v) => { await PUT('/finance/rates', { rate: Number(v.rate) }); toast('Rate saved.'); render(); };
+
   Object.assign(A, OPS_A); Object.assign(FORMS, OPS_FORMS);
 
   function showSecret(code, secret) {
@@ -3938,6 +4073,7 @@
     try {
       const me = await GET('/auth/me'); ME = me.user; SETTINGS = me.settings; MFA = me.mfa || {};
       const meta = await GET('/meta'); CAN = meta.can; for (const r of meta.role_list || []) ROLE[r.key] = r.name;
+      CAN['cash.view'] = ['payments.post', 'amenities.sell', 'events.manage', 'finance.view', 'audit.run'].some((p) => CAN[p]);
       CAN['reports.library'] = ['reservations.view', 'finance.view', 'accounts.view', 'inventory.view', 'events.view', 'reports.view', 'pos.manage', 'amenities.sell', 'amenities.manage', 'hr.view', 'marketing.manage', 'maintenance.report', 'assets.manage'].some((p) => CAN[p]);
       if (MFA.setup_needed) { await renderForcedSetup(); return; }
       if (ME.role === 'housekeeping' && !location.hash) history.replaceState(null, '', '#housekeeping');

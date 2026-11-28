@@ -859,3 +859,8 @@ tr.row-hot td { background: #fff8e6; }
 .ai-test #ai-test-out { flex-basis: 100%; } .ok-note { color: #1e7a46; margin: 0; }
 .room small.held { color: var(--accent, #1f5fd1); font-weight: 600; }
 #biz-date.err { color: var(--bad, #b42318); font-weight: 600; cursor: help; }
+/* Phase 24: daily cash */
+.denoms { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.denoms label { font-size: .8rem; }
+@media (max-width: 700px) { .denoms { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bank-sign { display: flex; gap: 40px; justify-content: space-between; margin-top: 40px; font-size: .85rem; }

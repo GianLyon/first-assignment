@@ -292,8 +292,15 @@ export async function recordExpense(db, user, b) {
   const vat = target.type === 'expense' ? money0(b.vat, 'VAT') : 0;
   if (vat >= amount) throw new HttpError(400, 'VAT must be less than the amount paid.');
   const date = await bizDate(db, b.expense_date);
-  const { rows: [e] } = await db.query('INSERT INTO expenses (expense_date, account_code, paid_from, amount, vat, payee, description, reference, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',
-    [date, target.code, from.code, amount, vat, text(b.payee, 'Paid to', { required: true, max: 120 }), text(b.description, 'Description', { required: true, max: 200 }), text(b.reference, 'Reference', { max: 80 }), user.id]);
+  let voucher = null;
+  if (from.code === '1005') { // petty cash: never more than is in the box; each payment gets a voucher number
+    const { rows: [pc] } = await db.query("SELECT COALESCE(SUM(debit - credit),0) AS b FROM journal_lines WHERE account_code='1005'");
+    if (amount > Number(pc.b)) throw new HttpError(409, `Petty cash has only UGX ${Number(pc.b).toLocaleString('en-US')}. Top it up first.`);
+    const { rows: [c] } = await db.query("SELECT count(*)::int + 1 AS n FROM expenses WHERE paid_from='1005'");
+    voucher = 'PV' + String(c.n).padStart(4, '0');
+  }
+  const { rows: [e] } = await db.query('INSERT INTO expenses (expense_date, account_code, paid_from, amount, vat, payee, description, reference, created_by, voucher_no) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *',
+    [date, target.code, from.code, amount, vat, text(b.payee, 'Paid to', { required: true, max: 120 }), text(b.description, 'Description', { required: true, max: 200 }), text(b.reference, 'Reference', { max: 80 }), user.id, voucher]);
   const jl = [{ account: target.code, debit: amount - vat }];
   if (vat) jl.push({ account: VAT, debit: vat });
   jl.push({ account: from.code, credit: amount });

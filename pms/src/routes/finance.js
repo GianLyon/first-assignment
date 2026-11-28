@@ -5,6 +5,7 @@ import * as fin from '../services/finance.js';
 import { getSettings } from '../services/frontoffice.js';
 import { providers } from '../payments/index.js';
 import * as cards from '../services/otacards.js';
+import * as cc from '../services/cashcontrol.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -70,6 +71,40 @@ export function financeRouter(pool) {
   r.get('/reconciliations/:id', view, async (req, res) => res.json(await fin.getReconciliation(pool, id(req))));
   r.put('/reconciliations/:id/lines', books, inTx((db, req) => fin.markCleared(db, req.user, id(req), req.body?.line_ids, !!req.body?.cleared)));
   r.post('/reconciliations/:id/finish', books, inTx((db, req) => fin.finishReconciliation(db, req.user, id(req))));
+
+  /* ---------- Phase 24: daily cash control ---------- */
+  const anyOf = (...p) => (req, _res, next) => { if (!p.some((x) => can(req.user, x))) throw new HttpError(403, 'You do not have permission to do this.'); next(); };
+  const takesMoney = anyOf('payments.post', 'amenities.sell', 'events.manage', 'finance.manage');
+  const supervise = anyOf('finance.manage', 'audit.run');
+  const seesAll = (req) => ['finance.view', 'audit.run'].some((p) => can(req.user, p));
+  const day = async (req) => (DATE_RE.test(req.query.date || '') ? req.query.date : (await getSettings(pool)).business_date);
+  r.get('/rates', anyOf('payments.post', 'finance.view'), async (req, res) => {
+    const d = await day(req);
+    res.json({ date: d, today: await cc.rateFor(pool, d), history: await q("SELECT to_char(r.rate_date,'YYYY-MM-DD') AS date, r.currency, r.rate::float AS rate, u.full_name AS set_by FROM exchange_rates r LEFT JOIN users u ON u.id=r.set_by ORDER BY r.rate_date DESC LIMIT 60") });
+  });
+  r.put('/rates', anyOf('payments.post', 'finance.manage'), inTx((db, req) => cc.setRate(db, req.user, req.body || {})));
+  r.get('/cashups', takesMoney, async (req, res) => {
+    const d = await day(req);
+    const all = await cc.listCashups(pool, d);
+    const mine = { expected: await cc.expectedFor(pool, req.user.id, d), cashup: all.cashups.find((c) => c.user_id === req.user.id) || null, rate: await cc.rateFor(pool, d), notes: cc.UGX_NOTES };
+    res.json(seesAll(req) ? { ...all, mine, supervisor: can(req.user, 'finance.manage') || can(req.user, 'audit.run') } : { date: d, cashups: all.cashups.filter((c) => c.user_id === req.user.id), not_cashed_up: [], mine, supervisor: false });
+  });
+  r.post('/cashups', takesMoney, inTx((db, req) => cc.submitCashup(db, req.user, req.body || {})));
+  r.post('/cashups/:id/verify', supervise, inTx(async (db, req) => { await cc.verifyCashup(db, req.user, id(req), req.body || {}); return { ok: true }; }));
+  r.get('/bankings', anyOf('finance.view', 'audit.run'), async (req, res) => res.json({ position: await cc.cashPosition(pool),
+    list: await q("SELECT b.*, b.usd_amount::float AS usd_amount, b.usd_rate::float AS usd_rate, to_char(b.banking_date,'YYYY-MM-DD') AS d, a.name AS account_name FROM bankings b JOIN accounts a ON a.code=b.to_account ORDER BY b.id DESC LIMIT 200") }));
+  r.get('/bankings/:id', anyOf('finance.view', 'audit.run'), async (req, res) => res.json(await cc.getBanking(pool, id(req))));
+  r.post('/bankings', supervise, inTx((db, req) => cc.createBanking(db, req.user, req.body || {})));
+  r.get('/petty', view, async (_req, res) => res.json(await cc.pettyCash(pool)));
+  r.put('/petty/float', manage, inTx((db, req) => cc.setPettyFloat(db, req.user, req.body?.float)));
+  r.post('/petty/top-up', manage, inTx((db, req) => cc.topUpPetty(db, req.user, req.body || {})));
+  r.get('/daily', anyOf('finance.view', 'audit.run', 'reports.view'), async (req, res) => res.json(await cc.dailyReport(pool, await day(req))));
+  r.get('/cash-flow', view, async (req, res) => { const { from, to } = await range(req); res.json(await cc.cashFlow(pool, from, to)); });
+  r.get('/vat-workings', view, async (req, res) => {
+    const { from, to } = await range(req);
+    const w = await cc.vatWorkings(pool, from, to);
+    res.set('content-type', 'text/csv; charset=utf-8').set('content-disposition', `attachment; filename="vat-workings-${from}-to-${to}.csv"`).send(w.csv);
+  });
 
   /* ---------- OTA virtual cards ---------- */
   const takePay = requirePerm('payments.post');
